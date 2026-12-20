@@ -38,6 +38,20 @@ const Gatos = (() => {
       almofada: '#6a6278', dentro: '#e8b0b4', nariz: '#ec9aa6', olhos: '#b4d640' },
   ];
 
+  // Quem dorme em cada turno, sozinho ou junto. Nos turnos juntos, o primeiro fica
+  // atrás: o corpo dele é desenhado antes do outro e a cabeça depois, apoiada no
+  // outro. x, y e s contam a partir do meio da almofada.
+  const TURMAS = [
+    { gatos: [{ id: 'jon' }] },
+    { gatos: [{ id: 'elizabeth' }] },
+    { gatos: [{ id: 'oliver' }] },
+    // Oliver com a cabeça nas costas da Elizabeth
+    { almofada: 'oliver', larg: 1.16, gatos: [{ id: 'oliver', x: 130, y: -12, s: .84 }, { id: 'elizabeth', x: -120, y: 8, s: .76 }] },
+    // o Jon Snow gostava de dormir bem na barriga do Oliver
+    { almofada: 'jon', larg: 1.1, gatos: [{ id: 'oliver', x: -30, y: -22, s: .9 }, { id: 'jon', x: 92, y: 14, s: .64 }] },
+  ];
+  const ATRAS = ['corpo', 'rabo', 'ponta'], POR_CIMA = ['orelhaT', 'cabeca', 'orelhaF', 'patas'];
+
   // ---------- Movimento ----------
   const liso = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const morro = (p, a = .2, b = .75) => p < a ? liso(p / a) : p > b ? liso((1 - p) / (1 - b)) : 1;
@@ -85,8 +99,8 @@ const Gatos = (() => {
     return 'orelha';
   }
 
-  function estado(t, acao) {
-    const b = (1 - Math.cos(t * 2 * Math.PI / 4.8)) / 2;     // respiração
+  function estado(t, acao, fase = 0) {
+    const b = (1 - Math.cos((t + fase) * 2 * Math.PI / 4.8)) / 2;     // respiração (cada um no seu ritmo)
     const S = { sx: 1 + .006 * b, sy: 1 + .028 * b, corpoRot: 0, cabRot: 0, cabDX: 0, cabDY: -5 * b, orelhaT: 0, orelhaF: 0,
       raboBase: .005 * Math.sin(t * .4), raboRot: .04 * Math.sin(t * .5), pataDX: 0, pataDY: 0, pataSX: 1, pataSY: 1, ronrom: 0, tremor: 0, olho: 0, bigode: 0, boca: 0 };
     if (acao) {
@@ -279,13 +293,14 @@ const Gatos = (() => {
     }
   }
 
-  function desenhar(ctx, P, pel, S) {
+  function desenhar(ctx, P, pel, S, so) {                 // so: só estas partes
     const T = tons(P, pel);
     orelha = pel.orelha || 1; porte = pel.porte || [1, 1]; olho = S.olho; bigode = S.bigode; boca = S.boca;
     ctx.lineJoin = 'round';
     // 1. contorno aceso pela janela, um pouco acima de cada parte
     ctx.fillStyle = ctx.strokeStyle = T.aro;
-    for (const n of ORDEM) parte(ctx, S, n, p => {
+    const ordem = so ? ORDEM.filter(n => so.includes(n)) : ORDEM;
+    for (const n of ordem) parte(ctx, S, n, p => {
       const baixo = n === 'patas' || n === 'rabo' || n === 'ponta';          // o que está embaixo recebe menos luz
       ctx.globalAlpha = baixo ? .45 : 1; ctx.lineWidth = baixo ? 2 : 4.5;
       ctx.translate(0, baixo ? -2 : -5); ctx.fill(p); ctx.stroke(p);
@@ -294,15 +309,16 @@ const Gatos = (() => {
     // 2. o pelo, com a luz vindo de cima e de trás
     const g = ctx.createLinearGradient(0, -262, 0, 12);
     g.addColorStop(0, T.alto); g.addColorStop(.45, T.pelo); g.addColorStop(1, T.baixo);
-    for (const n of ORDEM) parte(ctx, S, n, p => {
+    for (const n of ordem) parte(ctx, S, n, p => {
       ctx.fillStyle = g; ctx.fill(p);
       marcas(ctx, pel, n, p, T);
       detalhes(ctx, pel, n, T);
     });
   }
 
-  function almofada(ctx, P, pel) {
+  function almofada(ctx, P, pel, larg = 1) {
     const f = sombraDo(P) * .85, luz = P.luz;
+    ctx.save(); ctx.scale(larg, 1);
     ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.beginPath(); ctx.ellipse(0, 94, 386, 16, 0, 0, Math.PI * 2); ctx.fill();
     const g = ctx.createLinearGradient(0, -50, 0, 100);
@@ -315,6 +331,7 @@ const Gatos = (() => {
     traco(ctx, 'M-350 50 Q0 78 350 50', 'rgba(0,0,0,.35)', 3);
     ctx.fillStyle = 'rgba(0,0,0,.4)';
     for (const x of [-250, 250]) { ctx.beginPath(); ctx.arc(x, 34, 6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
   }
 
   function coracao(ctx, x, y, r, cor, alfa) {
@@ -323,5 +340,5 @@ const Gatos = (() => {
     ctx.restore();
   }
 
-  return { PELAGENS, ACOES, sortear, estado, desenhar, almofada, coracao, tons };
+  return { PELAGENS, TURMAS, ATRAS, POR_CIMA, ACOES, sortear, estado, desenhar, almofada, coracao, tons };
 })();

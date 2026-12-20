@@ -17,7 +17,9 @@ Pages (https://denispacheco-prog.github.io/cat/).
 - **Os gatos da casa.** O app mostra só os três gatos do dono, que já morreram:
   Jon Snow (tigrado com branco), Elizabeth (preta) e Oliver (branco e preto, bem
   gordinho) (pelagens com `casa: true` no `gatos.js`, desenhadas a partir das fotos). Eles
-  se revezam a cada 10 min (`TURNO`) e as paisagens a cada 15 min (`BLOCO`). As
+  se revezam a cada 10 min (`TURNO`), sozinhos ou juntos (`TURMAS` no `gatos.js`:
+  Oliver com a cabeça nas costas da Elizabeth, e o Jon Snow aninhado na barriga do
+  Oliver, como ele gostava de dormir) e as paisagens a cada 15 min (`BLOCO`). As
   outras 8 pelagens ficam no código só para teste (`&gato=`). Capriche e seja fiel
   a eles em cada mudança.
 - **Simples.** Sem menu, roupas, objetos no quarto, jogos, agenda ou frases. A
@@ -40,7 +42,7 @@ Pages (https://denispacheco-prog.github.io/cat/).
 
 `?debug` mostra medidas e quadros por segundo. Parâmetros: `&hora=HH:MM`,
 `&cena=cidade|campo|litoral|montanhas|mar|planeta|ipes|rio|aurora|lavanda|vilarejo|nuvens|lua|chuva`,
-`&gato=jon|elizabeth|oliver` (ou laranja, preto, cinza, branco, siames, tricolor, frajola, malhado),
+`&gato=jon|elizabeth|oliver|oliver%2Belizabeth|oliver%2Bjon` (ou laranja, preto, cinza, branco, siames, tricolor, frajola, malhado),
 `&acao=orelha|balancar|curvar|olhar|sonhar|suspiro|bocejo|escutar|esticar|aconchegar|ajeitar|cabeca|queixo|costas|pata`,
 `&pose=nome:0.5` (congela o gato no meio de uma ação, para prints),
 `&carinhos` (abre a barra), `&bateria=NN`, `&rapido=N` (acelera a paisagem).

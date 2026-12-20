@@ -49,23 +49,28 @@
   }
   const cenaFixa = CENAS.findIndex(c => c.id === q.get('cena'));
   let blocoAtual = -1, cenaI = 0, cenaEscolhida = false;
-  // Os gatos da casa se revezam: um a cada TURNO minutos, sempre na mesma ordem.
-  const CASA = PELAGENS.map((p, i) => p.casa ? i : -1).filter(i => i >= 0);
-  function gatoDoTurno(d) {
+  // Os gatos da casa se revezam, sozinhos ou juntos: uma turma a cada TURNO minutos,
+  // sempre na mesma ordem. As outras pelagens só entram por teste (&gato=).
+  const indice = id => PELAGENS.findIndex(p => p.id === id);
+  const turma = tm => ({ id: tm.gatos.map(g => g.id).join('+'), larg: tm.larg || 1, almofadaI: indice(tm.almofada || tm.gatos[0].id),
+    gatos: tm.gatos.map(g => ({ x: 0, y: 0, s: 1, ...g, i: indice(g.id) })) });
+  const TURMAS = Gatos.TURMAS.map(turma), NA_CASA = TURMAS.length;
+  for (const p of PELAGENS) if (!p.casa) TURMAS.push(turma({ gatos: [{ id: p.id }] }));
+  function turmaDoTurno(d) {
     const turno = Math.floor((d.getHours() * 60 + d.getMinutes()) / TURNO);
-    return { turno, i: CASA[(turno + hash('gato' + diaDe(d))) % CASA.length] };
+    return { turno, i: (turno + hash('gato' + diaDe(d))) % NA_CASA };
   }
-  const gatoFixo = PELAGENS.findIndex(p => p.id === q.get('gato'));
-  let gatoI = gatoFixo >= 0 ? gatoFixo : gatoDoTurno(agora()).i, turnoAtual = -1, gatoEscolhido = false;
+  const gatoFixo = TURMAS.findIndex(tm => tm.id === q.get('gato'));
+  let turmaI = gatoFixo >= 0 ? gatoFixo : turmaDoTurno(agora()).i, turnoAtual = -1, gatoEscolhido = false;
   // Troca de gato: ele some devagar e o próximo aparece no lugar
   let trocaGato = null;                              // { t0, para }
   const SUMIR = 2.4;
   // quem sai boceja antes de sumir; quem chega se ajeita na almofada
   const BOCEJO = 3.4;
   function trocarGato(i, t) {
-    if (trocaGato || i === gatoI) return;
+    if (trocaGato || i === turmaI) return;
     trocaGato = { t0: t + BOCEJO, para: i, trocou: false };
-    acao = { nome: 'bocejo', t0: t }; proxima = t + BOCEJO + SUMIR + 6;
+    sono.forEach((z, k) => { z.acao = { nome: 'bocejo', t0: t + k * .6 }; z.proxima = t + BOCEJO + SUMIR + 6 + k * 9; });
   }
 
   // ---------- Troca de paisagem: um túnel curto escurece a janela ----------
@@ -74,7 +79,7 @@
   function trocarPara(i, t) {
     if (troca || i === cenaI) return;
     troca = { t0: t, para: i, trocou: false };
-    if (!acao) acao = { nome: 'escutar', t0: t + .4 };     // o barulho do túnel
+    sono.forEach((z, k) => { if (!z.acao) z.acao = { nome: 'escutar', t0: t + .4 + k * .25 }; });   // o barulho do túnel
   }
 
   // ---------- Pinturas guardadas (refeitas quando a luz muda) ----------
@@ -135,8 +140,10 @@
     palco.style.setProperty('--luz', Cor.css(Cor.mix(luz, [255, 255, 255], .2)));
   }
 
-  // ---------- O gato e o que ele está fazendo ----------
-  let acao = null, proxima = 8, coracoes = [];
+  // ---------- Os gatos e o que cada um está fazendo ----------
+  // Um sono para cada lugar da turma: cada gato sonha, boceja e escuta por conta própria.
+  const sono = [{ acao: null, proxima: 8 }, { acao: null, proxima: 20 }];
+  let coracoes = [];
   const acaoFixa = q.get('acao');
   // Barulhos lá fora (o boto, os passarinhos, o avião): a orelha vira para eles.
   let sons = { cena: null, k: [] };
@@ -145,40 +152,46 @@
     if (sons.cena !== cena.id) sons = { cena: cena.id, k: [] };
     (cena.sons || []).forEach(([per, fase], i) => {
       const k = Math.floor((t - fase) / per);
-      if (sons.k[i] !== undefined && k !== sons.k[i] && !acao) acao = { nome: 'escutar', t0: t };
+      if (sons.k[i] !== undefined && k !== sons.k[i]) sono.forEach((z, j) => { if (!z.acao) z.acao = { nome: 'escutar', t0: t + j * .3 }; });
       sons.k[i] = k;
     });
   }
   function cuidarDoGato(t) {
-    if (acao && t - acao.t0 > Gatos.ACOES[acao.nome].dur) acao = null;
+    for (const z of sono) if (z.acao && t - z.acao.t0 > Gatos.ACOES[z.acao.nome].dur) z.acao = null;
     escutarLaFora(t);
-    if (!acao && t > proxima) {
-      acao = { nome: acaoFixa && Gatos.ACOES[acaoFixa] ? acaoFixa : Gatos.sortear(), t0: t };
-      proxima = t + Gatos.ACOES[acao.nome].dur + (acaoFixa ? 2 : 14 + Math.random() * 46);
+    for (const z of sono) if (!z.acao && t > z.proxima) {
+      z.acao = { nome: acaoFixa && Gatos.ACOES[acaoFixa] ? acaoFixa : Gatos.sortear(), t0: t };
+      z.proxima = t + Gatos.ACOES[z.acao.nome].dur + (acaoFixa ? 2 : 14 + Math.random() * 46);
     }
   }
   function carinho(tipo) {
     const t = tempo();
-    acao = { nome: tipo, t0: t }; proxima = t + Gatos.ACOES[tipo].dur + 20;
+    sono.forEach((z, k) => { z.acao = { nome: tipo, t0: t + k * .4 }; z.proxima = t + Gatos.ACOES[tipo].dur + 20 + k * 7; });
     const alvo = { cabeca: [-230, -230], queixo: [-300, -60], costas: [40, -280], pata: [-300, -50] }[tipo];
     for (let i = 0; i < 3; i++) coracoes.push({ x: alvo[0] + (i - 1) * 40, y: alvo[1], t0: t + i * .35 });
   }
 
   function desenharGato(t, P) {
-    const c = cG, pel = PELAGENS[gatoI];
+    const c = cG, tm = TURMAS[turmaI];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvG.width, cvG.height);
     c.setTransform(S, 0, 0, S, 0, 0);
     c.save();
     c.translate(CX - RG.x, BASE - RG.y); c.scale(KG, KG);
-    Gatos.almofada(c, P, pel);
-    const pose = q.get('pose') && q.get('pose').split(':'), ac = pose && Gatos.ACOES[pose[0]] ? { nome: pose[0], t0: t - Number(pose[1] || .5) * Gatos.ACOES[pose[0]].dur } : acao;
-    Gatos.desenhar(c, P, pel, Gatos.estado(t, ac));
-    const aro = Gatos.tons(P, pel).aro;
+    Gatos.almofada(c, P, PELAGENS[tm.almofadaI], tm.larg);
+    const pose = q.get('pose') && q.get('pose').split(':'), fixa = pose && Gatos.ACOES[pose[0]] ? { nome: pose[0], t0: t - Number(pose[1] || .5) * Gatos.ACOES[pose[0]].dur } : null;
+    const estados = tm.gatos.map((g, k) => Gatos.estado(t, fixa || sono[k].acao, k * 2.1));
+    const noLugar = (k, fn) => { const g = tm.gatos[k]; c.save(); c.translate(g.x, g.y); c.scale(g.s, g.s); fn(PELAGENS[g.i]); c.restore(); };
+    const desenha = (k, so) => noLugar(k, pel => Gatos.desenhar(c, P, pel, estados[k], so));
+    if (tm.gatos.length === 1) desenha(0);
+    else { desenha(0, Gatos.ATRAS); desenha(1); desenha(0, Gatos.POR_CIMA); }   // a cabeça de quem está atrás fica por cima
     coracoes = coracoes.filter(h => t - h.t0 < 2.6);
-    for (const h of coracoes) {
-      const p = (t - h.t0) / 2.6;
-      if (p > 0) Gatos.coracao(c, h.x + 14 * Math.sin(p * 6), h.y - 140 * p, 16 + 8 * p, aro, Math.sin(Math.PI * p) * .9);
-    }
+    noLugar(tm.gatos.length - 1, pel => {
+      const aro = Gatos.tons(P, pel).aro;
+      for (const h of coracoes) {
+        const p = (t - h.t0) / 2.6;
+        if (p > 0) Gatos.coracao(c, h.x + 14 * Math.sin(p * 6), h.y - 140 * p, 16 + 8 * p, aro, Math.sin(Math.PI * p) * .9);
+      }
+    });
     c.restore();
     // sombra dos postes e árvores que passam entre a janela e o gato
     const cena = CENAS[cenaI], frente = cena.camadas[cena.camadas.length - 1];
@@ -244,15 +257,18 @@
     }
     // gato do turno (espera o carinho terminar)
     if (gatoFixo < 0) {
-      const { turno, i } = gatoDoTurno(d);
-      if (turno !== turnoAtual && !(acao && Gatos.ACOES[acao.nome].carinho)) {
+      const { turno, i } = turmaDoTurno(d);
+      if (turno !== turnoAtual && !sono.some(z => z.acao && Gatos.ACOES[z.acao.nome].carinho)) {
         if (turnoAtual >= 0 && !gatoEscolhido) trocarGato(i, t);
         turnoAtual = turno; gatoEscolhido = false;
       }
     }
     if (trocaGato) {
       const p = (t - trocaGato.t0) / SUMIR;
-      if (p >= .5 && !trocaGato.trocou) { gatoI = trocaGato.para; trocaGato.trocou = true; acao = { nome: 'ajeitar', t0: t + SUMIR / 2 }; }
+      if (p >= .5 && !trocaGato.trocou) {
+        turmaI = trocaGato.para; trocaGato.trocou = true;
+        sono.forEach((z, k) => { z.acao = { nome: 'ajeitar', t0: t + SUMIR / 2 + k * .5 }; });
+      }
       if (p >= 0) cvG.style.opacity = p >= 1 ? '' : Math.abs(1 - 2 * p).toFixed(3);
       if (p >= 1) trocaGato = null;
     }
@@ -273,7 +289,7 @@
   }
   function mostrarDebug(d, cena) {
     const dbg = $('debug'); dbg.hidden = false;
-    dbg.textContent = `${innerWidth}x${innerHeight} dpr ${devicePixelRatio} H ${H}\n${cena.id} · ${PELAGENS[gatoI].id} · ${d.toTimeString().slice(0, 5)}\n${fps} qps${acao ? ' · ' + acao.nome : ''}`;
+    dbg.textContent = `${innerWidth}x${innerHeight} dpr ${devicePixelRatio} H ${H}\n${cena.id} · ${TURMAS[turmaI].id} · ${d.toTimeString().slice(0, 5)}\n${fps} qps${sono.map(z => z.acao ? ' · ' + z.acao.nome : '').join('')}`;
   }
 
   // ---------- Relógio, data, bateria, tela que descansa ----------
@@ -332,8 +348,8 @@
     if (!toque.voltas && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       const passo = dx < 0 ? 1 : -1;
       if (toque.area === 'gato') {
-        const k = CASA.indexOf(gatoI), lista = k >= 0 ? CASA : PELAGENS.map((_, i) => i), j = Math.max(0, lista.indexOf(gatoI));
-        gatoEscolhido = true; trocarGato(lista[(j + passo + lista.length) % lista.length], t);
+        const n = turmaI < NA_CASA ? NA_CASA : TURMAS.length;
+        gatoEscolhido = true; trocarGato((turmaI + passo + n) % n, t);
       } else if (toque.area === 'janela') { cenaEscolhida = true; trocarPara((cenaI + passo + CENAS.length) % CENAS.length, t); }
     }
     toque = null;
