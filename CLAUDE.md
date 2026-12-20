@@ -1,0 +1,42 @@
+# Cat
+
+Amigo virtual de mesa e protetor de tela: um gatinho dorme numa almofada, na
+janela de um trem, enquanto a paisagem passa. Irmão mais calmo do Fox. Roda o dia
+todo num Samsung Galaxy A15, em pé, instalado pelo Chrome. Publicado pelo GitHub
+Pages (https://denispacheco-prog.github.io/cat/).
+
+- `luz.js`: cores da hora do dia (céu, luz, brilho, estrelas, sol e lua).
+- `gatos.js`: as pelagens, as partes do gato, as ações de sono e as reações de carinho.
+- `cenas.js`: as paisagens, em camadas que se repetem num período fixo.
+- `app.js`: medidas, hora, troca de paisagem, quadro a quadro, relógio, bateria, gestos.
+
+## Regras
+
+- **Simples.** Sem menu, roupas, objetos no quarto, jogos, agenda ou frases. A
+  variedade vem das pelagens e das paisagens; o detalhe vai para o gato e a luz.
+- **Sem conexão com o mundo.** Só a hora e a bateria do aparelho. Nada de clima,
+  notícias ou dados da internet.
+- O gato só faz coisas de gatinho dormindo. O carinho nunca o acorda.
+- Silencioso (sem som nem vibração), textos em português do Brasil, HTML/CSS/JS
+  puros sem build, caminhos relativos.
+- Aparelho ligado o dia todo: camadas de trás são pintadas só quando a luz muda;
+  a cada quadro só a camada da frente e o gato. 30 quadros por segundo no máximo.
+  Tela AMOLED: tudo se desloca uns pixels a cada 4 min e escurece de madrugada.
+- **Loop sem emenda:** tudo numa camada se repete no período dela (posições e
+  ondulações com número inteiro de voltas no período).
+- O projeto é editado em mais de uma máquina: `git pull` antes de mexer.
+- Prints e "pode" do dono antes de publicar. Pergunte antes de cada commit e push.
+  Um commit em português por etapa. **Aumente `CACHE` no `sw.js` a cada publicação.**
+
+## Teste
+
+`?debug` mostra medidas e quadros por segundo. Parâmetros: `&hora=HH:MM`,
+`&cena=cidade|campo|litoral|montanhas|mar|planeta`,
+`&gato=laranja|preto|cinza|branco|siames|tricolor|frajola|malhado`,
+`&acao=orelha|balancar|curvar|esticar|aconchegar|ajeitar|cabeca|queixo|costas|pata`,
+`&pose=nome:0.5` (congela o gato no meio de uma ação, para prints),
+`&carinhos` (abre a barra), `&bateria=NN`, `&rapido=N` (acelera a paisagem).
+
+Gestos: deslizar na janela troca a paisagem; deslizar no gato troca a pelagem
+(vale até o fim do dia); esfregar o gato é carinho; o botão da pata abre os quatro
+carinhos (cabeça, queixo, costas, pata).

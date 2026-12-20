@@ -1,0 +1,330 @@
+'use strict';
+// Cat: um gatinho dorme na janela de um trem. Este arquivo junta tudo: medidas,
+// hora, troca de paisagem, quadro a quadro, relógio, bateria, carinho e gestos.
+(() => {
+  const q = new URLSearchParams(location.search), DEBUG = q.has('debug');
+  if (DEBUG) addEventListener('error', e => { const d = document.getElementById('debug'); d.hidden = false; d.textContent += '\nERRO ' + e.message + ' ' + e.lineno; });
+  const $ = id => document.getElementById(id);
+  const palco = $('palco'), cvJ = $('janela'), cvQ = $('quarto'), cvG = $('gato');
+  const cJ = cvJ.getContext('2d'), cQ = cvQ.getContext('2d'), cG = cvG.getContext('2d');
+  const QPS = 30, W = 1080, CX = 560, KG = 1.06;
+  const RAPIDO = Number(q.get('rapido')) || 1;
+
+  // ---------- Medidas: tudo é desenhado num quadro de 1080 de largura ----------
+  let H = 2340, U = 1, S = 1, WIN, BASE, RG, L;
+  function medir() {
+    const vw = innerWidth, vh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 3);
+    U = vw / W; H = Math.round(vh / U); S = vw * dpr / W;
+    WIN = { x: 80, y: 150, w: 920, h: H - 150 - 560 };
+    BASE = WIN.y + WIN.h + 40;
+    RG = { x: 0, y: BASE - 480, w: W, h: 610 };
+    L = { A: WIN.h, W: WIN.w };
+    palco.style.setProperty('--u', U + 'px');
+    for (const [cv, r] of [[cvJ, WIN], [cvQ, { x: 0, y: 0, w: W, h: H }], [cvG, RG]]) {
+      Object.assign(cv.style, { left: r.x * U + 'px', top: r.y * U + 'px', width: r.w * U + 'px', height: r.h * U + 'px' });
+      cv.width = Math.round(r.w * S); cv.height = Math.round(r.h * S);
+    }
+    assado.chave = quartoChave = null;
+  }
+
+  // ---------- Hora (no debug dá para fixar com &hora=HH:MM) ----------
+  const horaFixa = q.get('hora') && q.get('hora').split(':').map(Number);
+  function agora() {
+    const d = new Date();
+    if (horaFixa) d.setHours(horaFixa[0], horaFixa[1] || 0, 0, 0);
+    return d;
+  }
+  const horaDe = d => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+  const diaDe = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  function hash(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+
+  // ---------- Qual paisagem e qual gato ----------
+  const CENAS = Cenas.TODAS, PELAGENS = Gatos.PELAGENS;
+  const BLOCO = 45;                                  // minutos de cada paisagem
+  function cenaDoBloco(d) {
+    const r = Cenas.rng(hash(diaDe(d))), ordem = CENAS.map((c, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const b = Math.floor((d.getHours() * 60 + d.getMinutes()) / BLOCO);
+    return { bloco: b, i: ordem[b % ordem.length] };
+  }
+  const cenaFixa = CENAS.findIndex(c => c.id === q.get('cena'));
+  let blocoAtual = -1, cenaI = 0, cenaEscolhida = false;
+  function gatoDoDia(d) {
+    try { const g = JSON.parse(localStorage.getItem('cat.gato')); if (g && g.dia === diaDe(d)) return g.i; } catch { /* sem escolha salva */ }
+    return hash('gato' + diaDe(d)) % PELAGENS.length;
+  }
+  const gatoFixo = PELAGENS.findIndex(p => p.id === q.get('gato'));
+  let gatoI = gatoFixo >= 0 ? gatoFixo : gatoDoDia(agora());
+
+  // ---------- Troca de paisagem: um túnel curto escurece a janela ----------
+  let troca = null;                                  // { t0, para }
+  const TUNEL = 3.2;
+  function trocarPara(i, t) { if (troca || i === cenaI) return; troca = { t0: t, para: i, trocou: false }; }
+
+  // ---------- Pinturas guardadas (refeitas quando a luz muda) ----------
+  const assado = { chave: null, ceu: null, camadas: [] };
+  let quartoChave = null;
+  function novo(w, h) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(w * S)); cv.height = Math.max(1, Math.ceil(h * S));
+    const c = cv.getContext('2d'); c.setTransform(S, 0, 0, S, 0, 0);
+    return [cv, c];
+  }
+  function assar(cena, P) {
+    const [ceu, cc] = novo(L.W, L.A);
+    Cenas.ceu(cc, cena, P, L);
+    assado.ceu = ceu;
+    assado.camadas = cena.camadas.map(cam => {
+      if (cam.vivo) return null;
+      const larg = cam.periodo + L.W, y0 = Math.floor(L.A * (cam.topo || 0));
+      const [cv, c] = novo(larg, L.A - y0);
+      c.translate(0, -y0);
+      cam.desenhar(c, P, { A: L.A, W: L.W, larg });
+      return { cv, y0, larg };
+    });
+    const r = Cenas.rng(cena.semente + 3);
+    estrelas = Array.from({ length: 14 }, () => [r() * L.W, r() * L.A * cena.horizonte * .8, r() * 6, 1.5 + r() * 1.5]);
+  }
+  let estrelas = [];
+
+  function retanguloRedondo(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
+  function desenharQuarto(P) {
+    const c = cQ, luz = P.luz;
+    c.setTransform(S, 0, 0, S, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = Cor.css(Cor.mix([5, 6, 8], luz, .05 * P.brilho * (1 - P.noite))); c.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = WIN.y + WIN.h * .45, g = c.createRadialGradient(cx, cy, 100, cx, cy, 1150);
+    g.addColorStop(0, Cor.css(luz, .2 * P.brilho)); g.addColorStop(.6, Cor.css(luz, .05 * P.brilho)); g.addColorStop(1, Cor.css(luz, 0));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // luz que cai pelo parapeito até o chão
+    const yb = WIN.y + WIN.h + 34, gl = c.createRadialGradient(W / 2, yb - 200, 100, W / 2, yb - 200, H - yb + 250);
+    gl.addColorStop(0, Cor.css(luz, .09 * P.brilho)); gl.addColorStop(1, Cor.css(luz, 0));
+    c.fillStyle = gl; c.fillRect(0, yb, W, H - yb);
+    // moldura
+    c.strokeStyle = '#07080c'; c.lineWidth = 44; retanguloRedondo(c, WIN.x, WIN.y, WIN.w, WIN.h, 64); c.stroke();
+    c.strokeStyle = Cor.css(luz, .1); c.lineWidth = 3; retanguloRedondo(c, WIN.x - 32, WIN.y - 32, WIN.w + 64, WIN.h + 64, 92); c.stroke();
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = '#000'; retanguloRedondo(c, WIN.x + 22, WIN.y + 22, WIN.w - 44, WIN.h - 44, 44); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    c.strokeStyle = Cor.css(luz, .3); c.lineWidth = 3; retanguloRedondo(c, WIN.x + 22, WIN.y + 22, WIN.w - 44, WIN.h - 44, 44); c.stroke();
+    // reflexo no vidro
+    c.save(); retanguloRedondo(c, WIN.x + 22, WIN.y + 22, WIN.w - 44, WIN.h - 44, 44); c.clip();
+    c.strokeStyle = 'rgba(255,255,255,.035)'; c.lineWidth = 64;
+    c.beginPath(); c.moveTo(WIN.x + 700, WIN.y); c.lineTo(WIN.x + 320, WIN.y + WIN.h); c.moveTo(WIN.x + 810, WIN.y); c.lineTo(WIN.x + 430, WIN.y + WIN.h); c.stroke();
+    c.restore();
+    // parapeito
+    c.fillStyle = '#0d0e14'; c.fillRect(0, WIN.y + WIN.h, W, 34);
+    c.fillStyle = Cor.css(luz, .4 * (.4 + .6 * P.brilho)); c.fillRect(WIN.x + 20, WIN.y + WIN.h, WIN.w - 40, 3);
+    palco.style.setProperty('--luz', Cor.css(Cor.mix(luz, [255, 255, 255], .2)));
+  }
+
+  // ---------- O gato e o que ele está fazendo ----------
+  let acao = null, proxima = 8, coracoes = [];
+  const acaoFixa = q.get('acao');
+  function cuidarDoGato(t) {
+    if (acao && t - acao.t0 > Gatos.ACOES[acao.nome].dur) acao = null;
+    if (!acao && t > proxima) {
+      acao = { nome: acaoFixa && Gatos.ACOES[acaoFixa] ? acaoFixa : Gatos.sortear(), t0: t };
+      proxima = t + Gatos.ACOES[acao.nome].dur + (acaoFixa ? 2 : 14 + Math.random() * 46);
+    }
+  }
+  function carinho(tipo) {
+    const t = tempo();
+    acao = { nome: tipo, t0: t }; proxima = t + Gatos.ACOES[tipo].dur + 20;
+    const alvo = { cabeca: [-230, -230], queixo: [-300, -60], costas: [40, -280], pata: [-300, -50] }[tipo];
+    for (let i = 0; i < 3; i++) coracoes.push({ x: alvo[0] + (i - 1) * 40, y: alvo[1], t0: t + i * .35 });
+  }
+
+  function desenharGato(t, P) {
+    const c = cG, pel = PELAGENS[gatoI];
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvG.width, cvG.height);
+    c.setTransform(S, 0, 0, S, 0, 0);
+    c.save();
+    c.translate(CX - RG.x, BASE - RG.y); c.scale(KG, KG);
+    Gatos.almofada(c, P, pel);
+    const pose = q.get('pose') && q.get('pose').split(':'), ac = pose && Gatos.ACOES[pose[0]] ? { nome: pose[0], t0: t - Number(pose[1] || .5) * Gatos.ACOES[pose[0]].dur } : acao;
+    Gatos.desenhar(c, P, pel, Gatos.estado(t, ac));
+    const aro = Gatos.tons(P, pel).aro;
+    coracoes = coracoes.filter(h => t - h.t0 < 2.6);
+    for (const h of coracoes) {
+      const p = (t - h.t0) / 2.6;
+      if (p > 0) Gatos.coracao(c, h.x + 14 * Math.sin(p * 6), h.y - 140 * p, 16 + 8 * p, aro, Math.sin(Math.PI * p) * .9);
+    }
+    c.restore();
+    // sombra dos postes e árvores que passam entre a janela e o gato
+    const cena = CENAS[cenaI], frente = cena.camadas[cena.camadas.length - 1];
+    if (frente.sombras && !troca) {
+      const off = (t * frente.vel) % frente.periodo;
+      c.globalCompositeOperation = 'source-atop';
+      for (const s of frente.sombras) for (let k = -1; k <= 1; k++) {
+        const x = WIN.x + s.x - off + k * frente.periodo - RG.x, w = s.w * 1.6 + 80;
+        if (x < -w || x > RG.w + w) continue;
+        const g = c.createLinearGradient(x - w, 0, x + w, 0);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(0,0,0,${P.sombra})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.fillRect(x - w, 0, w * 2, RG.h);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // ---------- A janela ----------
+  function desenharJanela(t, P, cena) {
+    const c = cJ;
+    c.setTransform(S, 0, 0, S, 0, 0);
+    c.drawImage(assado.ceu, 0, 0, L.W, L.A);
+    if (P.estrelas > .1) {
+      c.fillStyle = '#fff';
+      for (const [x, y, f, s] of estrelas) { c.globalAlpha = P.estrelas * (.35 + .65 * Math.max(0, Math.sin(t * .9 + f))); c.fillRect(x, y, s * 1.6, s * 1.6); }
+      c.globalAlpha = 1;
+    }
+    const offs = cena.camadas.map(cam => (t * cam.vel) % cam.periodo);
+    cena.camadas.forEach((cam, i) => {
+      if (i === cena.camadas.length - 1 && cena.vivos) cena.vivos(c, P, L, t, offs);
+      if (cam.vivo) { c.save(); c.translate(-offs[i], 0); cam.desenhar(c, P, { A: L.A, W: L.W, larg: cam.periodo + L.W, t }); c.restore(); }
+      else { const b = assado.camadas[i]; c.drawImage(b.cv, -offs[i], b.y0, b.larg, L.A - b.y0); }
+    });
+    if (troca) {
+      const p = (t - troca.t0) / TUNEL, a = p < .4 ? p / .4 : p > .6 ? (1 - p) / .4 : 1;
+      c.fillStyle = `rgba(3,4,6,${Math.min(1, a) * .96})`; c.fillRect(0, 0, L.W, L.A);
+      if (a > .3) for (let i = 0; i < 4; i++) {
+        const x = L.W + 200 - ((t * 1500 + i * 380) % (L.W + 400));
+        const g = c.createRadialGradient(x, L.A * .16, 0, x, L.A * .16, 120);
+        g.addColorStop(0, `rgba(255,190,110,${.5 * a})`); g.addColorStop(1, 'rgba(255,190,110,0)');
+        c.fillStyle = g; c.fillRect(x - 120, L.A * .16 - 120, 240, 240);
+      }
+    }
+  }
+
+  // ---------- Quadro a quadro ----------
+  const inicio = performance.now();
+  const tempo = () => (performance.now() - inicio) / 1000 * RAPIDO;
+  let ultimo = 0, quadros = 0, fps = 0, fpsEm = 0;
+  function quadro(ms) {
+    requestAnimationFrame(quadro);
+    if (ms - ultimo < 1000 / QPS - 2) return;
+    ultimo = ms;
+    pintar(ms);
+  }
+  function pintar(ms) {
+    const t = tempo(), d = agora();
+    // paisagem do bloco de horário
+    if (cenaFixa >= 0) cenaI = cenaFixa;
+    else {
+      const { bloco, i } = cenaDoBloco(d);
+      if (bloco !== blocoAtual) { if (blocoAtual < 0) cenaI = i; else if (!cenaEscolhida) trocarPara(i, t); blocoAtual = bloco; cenaEscolhida = false; }
+    }
+    if (troca) {
+      const p = (t - troca.t0) / TUNEL;
+      if (p >= .5 && !troca.trocou) { cenaI = troca.para; troca.trocou = true; assado.chave = null; }
+      if (p >= 1) troca = null;
+    }
+    const cena = CENAS[cenaI], Pb = Luz.em(horaDe(d)), P = cena.tinta ? cena.tinta(Pb) : Pb;
+    const chave = cena.id + ':' + Math.floor(horaDe(d) * 20);
+    if (assado.chave !== chave) { assar(cena, P); assado.chave = chave; }
+    if (quartoChave !== chave) { desenharQuarto(P); quartoChave = chave; }
+    cuidarDoGato(t);
+    desenharJanela(t, P, cena);
+    desenharGato(t, P);
+    quadros++;
+    if (ms - fpsEm > 1000) { fps = quadros; quadros = 0; fpsEm = ms; if (DEBUG) mostrarDebug(d, cena); }
+  }
+  function mostrarDebug(d, cena) {
+    const dbg = $('debug'); dbg.hidden = false;
+    dbg.textContent = `${innerWidth}x${innerHeight} dpr ${devicePixelRatio} H ${H}\n${cena.id} · ${PELAGENS[gatoI].id} · ${d.toTimeString().slice(0, 5)}\n${fps} qps${acao ? ' · ' + acao.nome : ''}`;
+  }
+
+  // ---------- Relógio, data, bateria, tela que descansa ----------
+  const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  let bateria = null;
+  const bateriaFixa = q.get('bateria');
+  if (!bateriaFixa && navigator.getBattery) navigator.getBattery().then(b => { bateria = b; relogio(); }).catch(() => {});
+  function relogio() {
+    const d = agora();
+    $('relogio').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    $('data').textContent = `${DIAS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]}`;
+    const nivel = bateriaFixa ? Number(bateriaFixa) / 100 : bateria ? bateria.level : null;
+    $('pct').textContent = nivel == null ? '--' : Math.round(nivel * 100) + '%';
+    $('nivel').setAttribute('width', 17 * (nivel == null ? 1 : Math.max(.08, nivel)));
+    $('raio').hidden = !(bateria && bateria.charging);
+    // madrugada mais escura (tela AMOLED e quarto de quem dorme)
+    const h = horaDe(d), escuro = h < 5.5 ? .45 : h < 6.5 ? .45 * (6.5 - h) : h > 23 ? .3 : h > 22 ? .3 * (h - 22) : 0;
+    $('escuro').style.opacity = escuro;
+    // a cada 4 minutos tudo se desloca uns pixels, para não marcar a tela
+    const passo = Math.floor(d.getTime() / 240000), dx = (hash('x' + passo) % 11) - 5, dy = (hash('y' + passo) % 11) - 5;
+    palco.style.transform = `translate(${dx * U}px, ${dy * U}px)`;
+  }
+  setInterval(relogio, 1000);
+
+  // ---------- Carinho e gestos ----------
+  const painel = $('painel'), barra = $('carinhos'), botao = $('botao');
+  let fecharEm = 0;
+  function abrirBarra(abrir) {
+    barra.hidden = !abrir; painel.classList.toggle('aberto', abrir); botao.setAttribute('aria-expanded', abrir);
+    clearTimeout(fecharEm); if (abrir) fecharEm = setTimeout(() => abrirBarra(false), 7000);
+  }
+  botao.addEventListener('click', () => abrirBarra(barra.hidden));
+  if (DEBUG && q.has('carinhos')) abrirBarra(true);
+  barra.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { carinho(b.dataset.tipo); abrirBarra(false); } });
+
+  let toque = null;
+  const emDesenho = e => [(e.clientX / U), (e.clientY / U)];
+  palco.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const [x, y] = emDesenho(e);
+    const area = y > BASE - 330 && y < BASE + 100 && x > 150 && x < 920 ? 'gato' : y < WIN.y + WIN.h ? 'janela' : null;
+    toque = { x0: e.clientX, y0: e.clientY, ponta: e.clientX, lado: 0, voltas: 0, area, afagou: false };
+  });
+  palco.addEventListener('pointermove', e => {
+    if (!toque || toque.area !== 'gato') return;
+    const d = e.clientX - toque.ponta;
+    if (toque.lado * d > 0 || !toque.lado && Math.abs(d) > 25) { toque.lado = Math.sign(d); toque.ponta = e.clientX; }
+    else if (toque.lado && Math.abs(d) > 25) {        // o dedo voltou: é afago
+      toque.lado = Math.sign(d); toque.ponta = e.clientX; toque.voltas++;
+      if (toque.voltas >= 2 && !toque.afagou) { toque.afagou = true; carinho(['cabeca', 'costas', 'queixo'][Math.floor(Math.random() * 3)]); }
+    }
+  });
+  palco.addEventListener('pointerup', e => {
+    if (!toque) return;
+    const dx = e.clientX - toque.x0, dy = e.clientY - toque.y0, t = tempo();
+    if (!toque.voltas && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const passo = dx < 0 ? 1 : -1;
+      if (toque.area === 'gato') {
+        gatoI = (gatoI + passo + PELAGENS.length) % PELAGENS.length;
+        try { localStorage.setItem('cat.gato', JSON.stringify({ i: gatoI, dia: diaDe(agora()) })); } catch { /* sem espaço */ }
+      } else if (toque.area === 'janela') { cenaEscolhida = true; trocarPara((cenaI + passo + CENAS.length) % CENAS.length, t); }
+    }
+    toque = null;
+  });
+  palco.addEventListener('pointercancel', () => { toque = null; });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- Tela acesa e tela cheia ----------
+  let trava = null;
+  async function manterAcesa() {
+    if (!('wakeLock' in navigator) || document.hidden || (trava && !trava.released)) return;
+    try { trava = await navigator.wakeLock.request('screen'); } catch { /* tenta de novo no próximo toque */ }
+  }
+  document.addEventListener('visibilitychange', manterAcesa);
+  palco.addEventListener('click', () => {
+    manterAcesa();
+    // às vezes o Android diz que está em tela cheia mas ainda reserva o espaço das barras
+    const sobra = screen.height - innerHeight > 20;
+    if (!DEBUG && !document.fullscreenElement && (sobra || !matchMedia('(display-mode: fullscreen)').matches))
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  });
+  addEventListener('resize', medir);
+
+  medir(); relogio(); manterAcesa(); pintar(performance.now()); requestAnimationFrame(quadro);
+
+  // ---------- Atualização: o aparelho fica ligado o dia todo, então procura versão nova de hora em hora ----------
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const tinha = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const procurar = () => reg.update().catch(() => {});
+      setInterval(procurar, 3600000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) procurar(); });
+    }).catch(() => {});
+  }
+})();

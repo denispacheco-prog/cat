@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#palco { position: fixed; inset: 0; background: #050608; --u: 0.333px; --luz: #c9d6ff; font-family: Roboto, 'Segoe UI', system-ui, sans-serif; }
+#palco canvas { position: absolute; display: block; }
+#painel { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 70); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 14); color: var(--luz); }
+#relogio { font-size: calc(var(--u) * 168); font-weight: 200; line-height: 1.1; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: .82; }
+#linha { display: flex; align-items: center; gap: calc(var(--u) * 70); font-size: calc(var(--u) * 38); color: var(--luz); }
+#linha > span { width: calc(var(--u) * 230); opacity: .6; display: flex; align-items: center; gap: calc(var(--u) * 14); }
+#bateria { justify-content: flex-end; }
+#bateria svg { width: calc(var(--u) * 66); height: calc(var(--u) * 33); }
+button { font: inherit; color: inherit; cursor: pointer; padding: 0; }
+#botao, #carinhos button { width: calc(var(--u) * 132); height: calc(var(--u) * 132); border-radius: 50%; border: 1px solid color-mix(in srgb, var(--luz) 40%, transparent); background: color-mix(in srgb, var(--luz) 9%, transparent); display: grid; place-items: center; }
+#botao svg, #carinhos svg { width: 46%; height: 46%; fill: none; stroke: var(--luz); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+#botao[aria-expanded="true"] { background: color-mix(in srgb, var(--luz) 22%, transparent); }
+#carinhos { display: flex; gap: calc(var(--u) * 44); height: calc(var(--u) * 185); align-items: center; }
+#carinhos[hidden] { display: none; }
+#painel.aberto #relogio { display: none; }
+#escuro { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 60s linear; }
+#debug { position: absolute; left: 8px; top: 40px; margin: 0; color: #8f8; font: 11px/1.3 monospace; background: rgba(0,0,0,.55); padding: 4px 6px; pointer-events: none; white-space: pre; }

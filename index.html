@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="palco">
+  <canvas id="janela" aria-hidden="true"></canvas>
+  <canvas id="quarto" role="img" aria-label="Um gatinho dorme numa almofada, na janela de um trem"></canvas>
+  <canvas id="gato" aria-hidden="true"></canvas>
+  <div id="painel">
+    <div id="relogio">--:--</div>
+    <div id="carinhos" hidden>
+      <button type="button" data-tipo="cabeca" aria-label="Carinho na cabeça"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 L5 3.5 L9.5 7 Q12 6.3 14.5 7 L19 3.5 L19 9 Q20.5 11 20.5 13.5 C20.5 18 16.5 20.5 12 20.5 C7.5 20.5 3.5 18 3.5 13.5 Q3.5 11 5 9 Z"/></svg></button>
+      <button type="button" data-tipo="queixo" aria-label="Carinho no queixo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8 L6 3 L10 6.2 Q12 5.7 14 6.2 L18 3 L18 8 Q19.2 10 19.2 12 C19.2 15.6 16 17.6 12 17.6 C8 17.6 4.8 15.6 4.8 12 Q4.8 10 6 8 Z"/><path d="M9 21.5 Q12 19.6 15 21.5"/></svg></button>
+      <button type="button" data-tipo="costas" aria-label="Carinho nas costas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 18 C3 11 8 7.5 13 7.5 C18 7.5 21.5 11 21.5 18"/><path d="M7 4.5 Q12 2.2 17 4.5"/></svg></button>
+      <button type="button" data-tipo="pata" aria-label="Carinho na pata"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 16.5c0-2.8 2-5 4.5-5s4.5 2.2 4.5 5c0 1.8-1.6 2.5-4.5 2.5s-4.5-.7-4.5-2.5z"/><ellipse cx="6" cy="10.5" rx="1.7" ry="2.2"/><ellipse cx="9.6" cy="6.8" rx="1.7" ry="2.3"/><ellipse cx="14.4" cy="6.8" rx="1.7" ry="2.3"/><ellipse cx="18" cy="10.5" rx="1.7" ry="2.2"/></svg></button>
+    </div>
+    <div id="linha">
+      <span id="bateria"><svg viewBox="0 0 26 13" aria-hidden="true"><rect x="0.5" y="0.5" width="21" height="12" rx="3" fill="none" stroke="currentColor"/><rect id="nivel" x="2.5" y="2.5" width="17" height="8" rx="1.5" fill="currentColor"/><rect x="22.5" y="4.5" width="2.5" height="4" rx="1" fill="currentColor"/><path id="raio" d="M12 1.5 L8 7 L11.5 7 L10 11.5 L14.5 5.5 L11 5.5 Z" fill="#000" stroke="currentColor" stroke-width=".8" hidden/></svg><span id="pct">--</span></span>
+      <button type="button" id="botao" aria-label="Fazer carinho" aria-expanded="false" aria-controls="carinhos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 16.5c0-2.8 2-5 4.5-5s4.5 2.2 4.5 5c0 1.8-1.6 2.5-4.5 2.5s-4.5-.7-4.5-2.5z"/><ellipse cx="6" cy="10.5" rx="1.7" ry="2.2"/><ellipse cx="9.6" cy="6.8" rx="1.7" ry="2.3"/><ellipse cx="14.4" cy="6.8" rx="1.7" ry="2.3"/><ellipse cx="18" cy="10.5" rx="1.7" ry="2.2"/></svg></button>
+      <span id="data"></span>
+    </div>
+  </div>
+  <div id="escuro"></div>
+  <pre id="debug" hidden></pre>
+</div>
+<script src="luz.js"></script>
+<script src="gatos.js"></script>
+<script src="cenas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
