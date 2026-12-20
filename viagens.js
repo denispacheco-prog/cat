@@ -100,7 +100,7 @@
 
   // ======================= RIO DA FLORESTA =======================
   const rio = {
-    id: 'rio', nome: 'Rio da floresta', horizonte: .5, semente: 127,
+    id: 'rio', nome: 'Rio da floresta', horizonte: .5, semente: 127, sons: [[37, 0], [70, 0]],
     ceu(c, P, L) {                                             // a água larga do rio
       const hy = L.A * .5, g = c.createLinearGradient(0, hy, 0, L.A);
       g.addColorStop(0, css(mix(P.horiz, [110, 96, 60], .3))); g.addColorStop(1, css(mix(P.meio, [40, 46, 30], .6)));
@@ -457,7 +457,7 @@
     c.fillStyle = clara; for (const [bx, by, br] of bolas) { c.beginPath(); c.arc(bx - br * .08, by - br * .1, br * .86, 0, TAU); c.fill(); }
   }
   const nuvens = {
-    id: 'nuvens', nome: 'Acima das nuvens', horizonte: .72, semente: 175, nuvens: false,
+    id: 'nuvens', nome: 'Acima das nuvens', horizonte: .72, semente: 175, nuvens: false, sons: [[90, 0]],
     camadas: [
       { vel: 3, periodo: 3200, topo: .5,
         desenhar(c, P, L) {                                    // o mar de nuvens até o horizonte e um pico de fora

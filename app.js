@@ -60,12 +60,22 @@
   // Troca de gato: ele some devagar e o próximo aparece no lugar
   let trocaGato = null;                              // { t0, para }
   const SUMIR = 2.4;
-  function trocarGato(i, t) { if (trocaGato || i === gatoI) return; trocaGato = { t0: t, para: i, trocou: false }; }
+  // quem sai boceja antes de sumir; quem chega se ajeita na almofada
+  const BOCEJO = 3.4;
+  function trocarGato(i, t) {
+    if (trocaGato || i === gatoI) return;
+    trocaGato = { t0: t + BOCEJO, para: i, trocou: false };
+    acao = { nome: 'bocejo', t0: t }; proxima = t + BOCEJO + SUMIR + 6;
+  }
 
   // ---------- Troca de paisagem: um túnel curto escurece a janela ----------
   let troca = null;                                  // { t0, para }
   const TUNEL = 3.2;
-  function trocarPara(i, t) { if (troca || i === cenaI) return; troca = { t0: t, para: i, trocou: false }; }
+  function trocarPara(i, t) {
+    if (troca || i === cenaI) return;
+    troca = { t0: t, para: i, trocou: false };
+    if (!acao) acao = { nome: 'escutar', t0: t + .4 };     // o barulho do túnel
+  }
 
   // ---------- Pinturas guardadas (refeitas quando a luz muda) ----------
   const assado = { chave: null, ceu: null, camadas: [] };
@@ -128,8 +138,20 @@
   // ---------- O gato e o que ele está fazendo ----------
   let acao = null, proxima = 8, coracoes = [];
   const acaoFixa = q.get('acao');
+  // Barulhos lá fora (o boto, os passarinhos, o avião): a orelha vira para eles.
+  let sons = { cena: null, k: [] };
+  function escutarLaFora(t) {
+    const cena = CENAS[cenaI];
+    if (sons.cena !== cena.id) sons = { cena: cena.id, k: [] };
+    (cena.sons || []).forEach(([per, fase], i) => {
+      const k = Math.floor((t - fase) / per);
+      if (sons.k[i] !== undefined && k !== sons.k[i] && !acao) acao = { nome: 'escutar', t0: t };
+      sons.k[i] = k;
+    });
+  }
   function cuidarDoGato(t) {
     if (acao && t - acao.t0 > Gatos.ACOES[acao.nome].dur) acao = null;
+    escutarLaFora(t);
     if (!acao && t > proxima) {
       acao = { nome: acaoFixa && Gatos.ACOES[acaoFixa] ? acaoFixa : Gatos.sortear(), t0: t };
       proxima = t + Gatos.ACOES[acao.nome].dur + (acaoFixa ? 2 : 14 + Math.random() * 46);
@@ -230,8 +252,8 @@
     }
     if (trocaGato) {
       const p = (t - trocaGato.t0) / SUMIR;
-      if (p >= .5 && !trocaGato.trocou) { gatoI = trocaGato.para; trocaGato.trocou = true; acao = null; }
-      cvG.style.opacity = p >= 1 ? '' : Math.abs(1 - 2 * p).toFixed(3);
+      if (p >= .5 && !trocaGato.trocou) { gatoI = trocaGato.para; trocaGato.trocou = true; acao = { nome: 'ajeitar', t0: t + SUMIR / 2 }; }
+      if (p >= 0) cvG.style.opacity = p >= 1 ? '' : Math.abs(1 - 2 * p).toFixed(3);
       if (p >= 1) trocaGato = null;
     }
     if (troca) {

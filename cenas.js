@@ -97,7 +97,7 @@ const Cenas = (() => {
 
   // ======================= CIDADE =======================
   const cidade = {
-    id: 'cidade', nome: 'Cidade', horizonte: .7, semente: 11,
+    id: 'cidade', nome: 'Cidade', horizonte: .7, semente: 11, sons: [[140, 0]],
     camadas: [
       { vel: 9, periodo: 2100, topo: .3, antenas: [],
         desenhar(c, P, L) {
@@ -180,7 +180,7 @@ const Cenas = (() => {
 
   // ======================= CAMPO =======================
   const campo = {
-    id: 'campo', nome: 'Campo', horizonte: .62, semente: 23,
+    id: 'campo', nome: 'Campo', horizonte: .62, semente: 23, sons: [[75, 0]],
     camadas: [
       { vel: 5, periodo: 2600, topo: .35,
         desenhar(c, P, L) {
@@ -259,7 +259,7 @@ const Cenas = (() => {
 
   // ======================= LITORAL =======================
   const litoral = {
-    id: 'litoral', nome: 'Litoral', horizonte: .56, semente: 31,
+    id: 'litoral', nome: 'Litoral', horizonte: .56, semente: 31, sons: [[60, 0]],
     ceu(c, P, L) {
       const hy = L.A * .56, g = c.createLinearGradient(0, hy, 0, L.A);
       g.addColorStop(0, css(mix(P.horiz, [30, 70, 120], .28)));
