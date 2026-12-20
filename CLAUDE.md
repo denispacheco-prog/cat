@@ -8,6 +8,8 @@ Pages (https://denispacheco-prog.github.io/cat/).
 - `luz.js`: cores da hora do dia (céu, luz, brilho, estrelas, sol e lua).
 - `gatos.js`: as pelagens, as partes do gato, as ações de sono e as reações de carinho.
 - `cenas.js`: as paisagens, em camadas que se repetem num período fixo.
+- `viagens.js`: as paisagens de viagem (ipês, rio, aurora, lavandas, vilarejo, nuvens,
+  lua, chuva), com as mesmas ferramentas do `cenas.js`. Os gatos "visitam" os lugares.
 - `app.js`: medidas, hora, troca de paisagem, quadro a quadro, relógio, bateria, gestos.
 
 ## Regras
@@ -37,7 +39,7 @@ Pages (https://denispacheco-prog.github.io/cat/).
 ## Teste
 
 `?debug` mostra medidas e quadros por segundo. Parâmetros: `&hora=HH:MM`,
-`&cena=cidade|campo|litoral|montanhas|mar|planeta`,
+`&cena=cidade|campo|litoral|montanhas|mar|planeta|ipes|rio|aurora|lavanda|vilarejo|nuvens|lua|chuva`,
 `&gato=jon|elizabeth|oliver` (ou laranja, preto, cinza, branco, siames, tricolor, frajola, malhado),
 `&acao=orelha|balancar|curvar|olhar|esticar|aconchegar|ajeitar|cabeca|queixo|costas|pata`,
 `&pose=nome:0.5` (congela o gato no meio de uma ação, para prints),

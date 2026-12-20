@@ -612,5 +612,7 @@ const Cenas = (() => {
   };
 
   const TODAS = [cidade, campo, litoral, montanhas, mar, planeta];
-  return { TODAS, ceu, rng };
+  // As ferramentas também servem às paisagens de viagem (viagens.js).
+  const aux = { tom, tomRgb, onda, terreno, repetir, serra, brilhoRadial, ciclo, rng };
+  return { TODAS, ceu, rng, aux };
 })();

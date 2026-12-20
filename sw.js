@@ -1,7 +1,7 @@
 'use strict';
 // Mudar a versão a cada publicação.
-const CACHE = 'cat-v3';
-const ARQUIVOS = ['./', 'index.html', 'style.css', 'luz.js', 'gatos.js', 'cenas.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'cat-v4';
+const ARQUIVOS = ['./', 'index.html', 'style.css', 'luz.js', 'gatos.js', 'cenas.js', 'viagens.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
