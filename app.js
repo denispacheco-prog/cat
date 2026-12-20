@@ -40,7 +40,8 @@
 
   // ---------- Qual paisagem e qual gato ----------
   const CENAS = Cenas.TODAS, PELAGENS = Gatos.PELAGENS;
-  const BLOCO = 45;                                  // minutos de cada paisagem
+  const BLOCO = 15;                                  // minutos de cada paisagem
+  const TURNO = 10;                                  // minutos de cada gato
   function cenaDoBloco(d) {
     const r = Cenas.rng(hash(diaDe(d))), ordem = CENAS.map((c, i) => [r(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     const b = Math.floor((d.getHours() * 60 + d.getMinutes()) / BLOCO);
@@ -48,12 +49,18 @@
   }
   const cenaFixa = CENAS.findIndex(c => c.id === q.get('cena'));
   let blocoAtual = -1, cenaI = 0, cenaEscolhida = false;
-  function gatoDoDia(d) {
-    try { const g = JSON.parse(localStorage.getItem('cat.gato')); if (g && g.dia === diaDe(d)) return g.i; } catch { /* sem escolha salva */ }
-    return hash('gato' + diaDe(d)) % PELAGENS.length;
+  // Os gatos da casa se revezam: um a cada TURNO minutos, sempre na mesma ordem.
+  const CASA = PELAGENS.map((p, i) => p.casa ? i : -1).filter(i => i >= 0);
+  function gatoDoTurno(d) {
+    const turno = Math.floor((d.getHours() * 60 + d.getMinutes()) / TURNO);
+    return { turno, i: CASA[(turno + hash('gato' + diaDe(d))) % CASA.length] };
   }
   const gatoFixo = PELAGENS.findIndex(p => p.id === q.get('gato'));
-  let gatoI = gatoFixo >= 0 ? gatoFixo : gatoDoDia(agora());
+  let gatoI = gatoFixo >= 0 ? gatoFixo : gatoDoTurno(agora()).i, turnoAtual = -1, gatoEscolhido = false;
+  // Troca de gato: ele some devagar e o próximo aparece no lugar
+  let trocaGato = null;                              // { t0, para }
+  const SUMIR = 2.4;
+  function trocarGato(i, t) { if (trocaGato || i === gatoI) return; trocaGato = { t0: t, para: i, trocou: false }; }
 
   // ---------- Troca de paisagem: um túnel curto escurece a janela ----------
   let troca = null;                                  // { t0, para }
@@ -213,6 +220,20 @@
       const { bloco, i } = cenaDoBloco(d);
       if (bloco !== blocoAtual) { if (blocoAtual < 0) cenaI = i; else if (!cenaEscolhida) trocarPara(i, t); blocoAtual = bloco; cenaEscolhida = false; }
     }
+    // gato do turno (espera o carinho terminar)
+    if (gatoFixo < 0) {
+      const { turno, i } = gatoDoTurno(d);
+      if (turno !== turnoAtual && !(acao && Gatos.ACOES[acao.nome].carinho)) {
+        if (turnoAtual >= 0 && !gatoEscolhido) trocarGato(i, t);
+        turnoAtual = turno; gatoEscolhido = false;
+      }
+    }
+    if (trocaGato) {
+      const p = (t - trocaGato.t0) / SUMIR;
+      if (p >= .5 && !trocaGato.trocou) { gatoI = trocaGato.para; trocaGato.trocou = true; acao = null; }
+      cvG.style.opacity = p >= 1 ? '' : Math.abs(1 - 2 * p).toFixed(3);
+      if (p >= 1) trocaGato = null;
+    }
     if (troca) {
       const p = (t - troca.t0) / TUNEL;
       if (p >= .5 && !troca.trocou) { cenaI = troca.para; troca.trocou = true; assado.chave = null; }
@@ -289,8 +310,8 @@
     if (!toque.voltas && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       const passo = dx < 0 ? 1 : -1;
       if (toque.area === 'gato') {
-        gatoI = (gatoI + passo + PELAGENS.length) % PELAGENS.length;
-        try { localStorage.setItem('cat.gato', JSON.stringify({ i: gatoI, dia: diaDe(agora()) })); } catch { /* sem espaço */ }
+        const k = CASA.indexOf(gatoI), lista = k >= 0 ? CASA : PELAGENS.map((_, i) => i), j = Math.max(0, lista.indexOf(gatoI));
+        gatoEscolhido = true; trocarGato(lista[(j + passo + lista.length) % lista.length], t);
       } else if (toque.area === 'janela') { cenaEscolhida = true; trocarPara((cenaI + passo + CENAS.length) % CENAS.length, t); }
     }
     toque = null;

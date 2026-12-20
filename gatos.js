@@ -28,6 +28,14 @@ const Gatos = (() => {
     { id: 'tricolor', nome: 'Tricolor', pelo: '#f1ebe1', marca: '#d4843a', marca2: '#29252a', tipo: 'manchas', almofada: '#2a5a3a', dentro: '#efb0b0', nariz: '#e0a0a0' },
     { id: 'frajola', nome: 'Frajola', pelo: '#262229', marca: '#eeeae3', tipo: 'frajola', almofada: '#7a2a2a', dentro: '#c08a90', nariz: '#e0a0a8' },
     { id: 'malhado', nome: 'Malhado', pelo: '#958d80', marca: '#4f4a42', tipo: 'listras', almofada: '#3a3a7a', dentro: '#d4a8a0', nariz: '#b08070' },
+    // Os gatos da casa, desenhados a partir das fotos: Jon Snow (tigrado com branco),
+    // Elizabeth (preta) e Oliver (branco e preto, bem gordinho).
+    { id: 'jon', nome: 'Jon Snow', casa: true, pelo: '#9a8c76', marca: '#2c2723', branco: '#efebe4', tipo: 'tigrado', orelha: 1.14,
+      almofada: '#7a3a2e', dentro: '#e6b2a6', nariz: '#d98e78' },
+    { id: 'elizabeth', nome: 'Elizabeth', casa: true, pelo: '#221d1e', tipo: 'lisa', orelha: 1.2, brilhoPelo: '#6a4a3a',
+      almofada: '#6a2a5e', dentro: '#4e3028', nariz: '#454042' },
+    { id: 'oliver', nome: 'Oliver', casa: true, porte: [1.07, 1.13], pelo: '#f1ede7', marca: '#211c1e', tipo: 'bicolor', orelha: 1.1, fofo: true,
+      almofada: '#6a6278', dentro: '#e8b0b4', nariz: '#ec9aa6' },
   ];
 
   // ---------- Movimento ----------
@@ -66,10 +74,11 @@ const Gatos = (() => {
   }
 
   // ---------- Desenho ----------
+  let orelha = 1, porte = [1, 1];                           // orelhas maiores e corpo mais cheio em alguns gatos
   function parte(ctx, S, nome, fn) {
     ctx.save();
     ctx.translate(0, S.tremor);
-    if (nome === 'corpo') { ctx.rotate(S.corpoRot); ctx.scale(S.sx, S.sy); }
+    if (nome === 'corpo') { ctx.rotate(S.corpoRot); ctx.scale(S.sx * porte[0], S.sy * porte[1]); }
     else if (nome === 'rabo' || nome === 'ponta') {
       ctx.translate(276, -15); ctx.rotate(S.raboBase); ctx.translate(-276, 15);
       if (nome === 'ponta') { ctx.translate(-96, 10); ctx.rotate(S.raboRot); ctx.translate(96, -10); }
@@ -77,8 +86,8 @@ const Gatos = (() => {
     else if (nome === 'patas') { ctx.translate(-228 + S.pataDX, -12 + S.pataDY); ctx.scale(S.pataSX, S.pataSY); ctx.translate(228, 12); }
     else {
       ctx.translate(S.cabDX, S.cabDY); ctx.translate(-140, -80); ctx.rotate(S.cabRot); ctx.translate(140, 80);
-      if (nome === 'orelhaT') { ctx.translate(-290, -165); ctx.rotate(S.orelhaT); ctx.translate(290, 165); }
-      if (nome === 'orelhaF') { ctx.translate(-168, -176); ctx.rotate(S.orelhaF); ctx.translate(168, 176); }
+      if (nome === 'orelhaT') { ctx.translate(-290, -165); ctx.rotate(S.orelhaT); ctx.scale(orelha, orelha); ctx.translate(290, 165); }
+      if (nome === 'orelhaF') { ctx.translate(-168, -176); ctx.rotate(S.orelhaF); ctx.scale(orelha, orelha); ctx.translate(168, 176); }
     }
     fn(F[nome]);
     ctx.restore();
@@ -93,6 +102,8 @@ const Gatos = (() => {
       f, aro: css(mix(luz, [255, 255, 255], .18)), aroRgb: mix(luz, [255, 255, 255], .18),
       alto: css(mix(mix(pel.pelo, [0, 0, 0], f), luz, .16)), baixo: tom(pel.pelo, .3), pelo: tom(pel.pelo),
       marca: pel.marca && tom(pel.marca), marca2: pel.marca2 && tom(pel.marca2), linha: tom(pel.pelo, .45),
+      branco: pel.branco && tom(pel.branco), brancoAlto: pel.branco && css(mix(mix(pel.branco, [0, 0, 0], f), luz, .16)),
+      brilhoPelo: pel.brilhoPelo && css(mix(mix(pel.brilhoPelo, [0, 0, 0], f * .7), luz, .3)),
       dentro: tom(pel.dentro, -.05), nariz: tom(pel.nariz),
     };
   }
@@ -100,6 +111,13 @@ const Gatos = (() => {
   function recortado(ctx, p, fn) { ctx.save(); ctx.clip(p); fn(); ctx.restore(); }
   function traco(ctx, d, cor, w, alfa = 1) { ctx.globalAlpha = alfa; ctx.strokeStyle = cor; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(new Path2D(d)); ctx.globalAlpha = 1; }
   function elipse(ctx, x, y, rx, ry, r, cor) { ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, r, 0, Math.PI * 2); ctx.fill(); }
+
+  // Volta a dar volume às manchas: a luz vem de cima, a barriga fica na sombra.
+  function volume(ctx, p, T) {
+    const g = ctx.createLinearGradient(0, -262, 0, 12);
+    g.addColorStop(0, Cor.css(T.aroRgb, .14)); g.addColorStop(.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = g; ctx.fill(p);
+  }
 
   function marcas(ctx, pel, nome, p, T) {
     const tipo = pel.tipo;
@@ -136,6 +154,54 @@ const Gatos = (() => {
         ctx.globalAlpha = .35; ctx.fillStyle = g; ctx.fill(p); ctx.globalAlpha = 1;
       }
     });
+    else if (tipo === 'tigrado') recortado(ctx, p, () => {
+      // tigrado marrom-acinzentado com peito, queixo e patas brancos
+      if (nome === 'corpo') {
+        // costas mais escuras, listras finas e quebradas, pelo mesclado
+        traco(ctx, 'M-170 -226 C-70 -266 110 -262 230 -188', T.marca, 44, .42);
+        traco(ctx, 'M-104 -236 q-6 22 2 40 M-98 -186 q-4 16 2 30 M-56 -248 q-8 26 0 46 M-54 -190 q-6 20 0 36 M-50 -140 q-4 12 0 24 M-6 -252 q-6 28 2 50 M-2 -190 q-6 22 0 40 M2 -136 q-4 12 0 22 M44 -250 q-8 26 0 48 M46 -192 q-6 22 0 40 M52 -138 q-4 14 0 26 M92 -240 q-10 26 -2 46 M96 -182 q-6 20 0 38 M100 -128 q-4 12 0 22 M138 -222 q-10 24 -2 44 M142 -166 q-6 20 0 36 M182 -198 q-10 22 -4 42 M186 -146 q-6 16 -2 30 M222 -166 q-10 20 -4 38 M252 -124 q-8 16 -4 32',
+          T.marca, 8, .78);
+        ctx.globalAlpha = .3;
+        traco(ctx, 'M-120 -170 l5 -10 M-80 -210 l4 -10 M-30 -170 l3 -10 M20 -220 l2 -10 M24 -160 l3 -10 M70 -200 l4 -10 M74 -150 l3 -9 M120 -190 l5 -9 M120 -130 l4 -9 M164 -180 l6 -8 M164 -120 l5 -8 M206 -150 l6 -8 M-20 -110 l3 -9 M70 -104 l3 -9',
+          T.brancoAlto, 3.5);
+        ctx.globalAlpha = 1;
+        elipse(ctx, -175, -44, 96, 74, -.2, T.branco);
+        elipse(ctx, -40, 6, 230, 24, 0, T.branco);
+        elipse(ctx, 176, -6, 64, 18, -.1, T.branco);
+      }
+      if (nome === 'cabeca') {
+        traco(ctx, 'M-262 -194 q2 26 -10 48 M-240 -196 q4 30 -4 56 M-216 -196 q4 26 -2 50 M-192 -190 q2 20 -4 40 M-170 -178 q0 16 -6 30', T.marca, 7, .9);
+        traco(ctx, 'M-256 -106 Q-230 -100 -204 -108 M-250 -80 Q-222 -80 -196 -90 M-238 -56 Q-212 -58 -190 -68', T.marca, 6, .85);
+        traco(ctx, 'M-146 -160 q-6 20 -4 40 M-140 -120 q-8 14 -6 30', T.marca, 9, .7);
+        elipse(ctx, -318, -48, 34, 20, .35, T.branco);
+        elipse(ctx, -262, -10, 84, 20, -.05, T.branco);
+      }
+      if (nome === 'patas') { ctx.fillStyle = T.branco; ctx.fill(p); }
+      if (nome === 'rabo') traco(ctx, 'M240 -22 q-14 20 -6 44 M170 -6 q-12 16 -4 32 M104 -2 q-10 14 -4 30 M38 0 q-10 14 -4 28 M-26 2 q-10 12 -4 26 M-86 4 q-8 10 -2 20', T.marca, 14, .85);
+      if (nome === 'ponta') { traco(ctx, 'M-130 0 q-6 10 0 22', T.marca, 14, .85); elipse(ctx, -200, 0, 30, 20, 0, T.marca); }
+      volume(ctx, p, T);
+    });
+    else if (tipo === 'bicolor') recortado(ctx, p, () => {
+      // branco com boné preto, máscara em V, cavanhaque e manchas grandes nas costas
+      if (nome === 'corpo') {
+        ctx.fillStyle = T.marca;
+        ctx.fill(new Path2D('M-170 -212 C-130 -252 -30 -266 46 -252 C78 -232 70 -190 28 -174 C-22 -158 -54 -186 -96 -172 C-130 -162 -150 -170 -160 -150 C-176 -170 -180 -196 -170 -212 Z'));
+        ctx.fill(new Path2D('M92 -240 C162 -232 244 -194 268 -132 C262 -98 222 -104 196 -126 C164 -156 124 -146 100 -178 C84 -198 80 -226 92 -240 Z'));
+      }
+      if (nome === 'cabeca') {
+        ctx.fillStyle = T.marca;
+        ctx.fill(new Path2D('M-334 -154 C-322 -140 -314 -126 -311 -114 C-302 -98 -284 -92 -258 -90 C-230 -88 -206 -78 -188 -58 C-172 -40 -160 -24 -150 -8 L-90 -8 L-90 -260 L-360 -260 Z'));
+        elipse(ctx, -310, -42, 15, 8, .45, T.marca);
+      }
+      if (nome === 'orelhaT' || nome === 'orelhaF' || nome === 'rabo' || nome === 'ponta') { ctx.fillStyle = T.marca; ctx.fill(p); }
+      volume(ctx, p, T);
+    });
+    else if (tipo === 'lisa' && pel.brilhoPelo) recortado(ctx, p, () => {
+      // pelo preto que ganha um reflexo castanho na luz
+      if (nome === 'corpo') traco(ctx, 'M-170 -214 C-70 -262 110 -258 232 -180', T.brilhoPelo, 30, .4);
+      if (nome === 'cabeca') traco(ctx, 'M-300 -168 C-270 -196 -200 -204 -150 -170', T.brilhoPelo, 18, .35);
+      if (nome === 'rabo') traco(ctx, 'M270 -26 C240 0 150 6 40 6', T.brilhoPelo, 8, .3);
+    });
     else if (tipo === 'frajola') recortado(ctx, p, () => {
       if (nome === 'cabeca') { elipse(ctx, -300, -50, 54, 42, .2, T.marca); elipse(ctx, -246, -22, 64, 24, 0, T.marca); traco(ctx, 'M-262 -190 Q-270 -150 -300 -100', T.marca, 16); }
       if (nome === 'patas') { ctx.fillStyle = T.marca; ctx.fill(p); }
@@ -149,6 +215,11 @@ const Gatos = (() => {
     if (nome === 'orelhaF') {
       ctx.globalAlpha = .9; ctx.fillStyle = T.dentro; ctx.fill(F.dentroF); ctx.globalAlpha = 1;
       traco(ctx, 'M-186 -200 l10 -14 M-176 -192 l12 -10', T.aro, 2, .45);
+    }
+    if (pel.fofo) {                                        // pelo mais comprido: tufos no contorno e nas orelhas
+      if (nome === 'corpo') traco(ctx, 'M-150 -222 q-4 -6 -10 -9 M-100 -242 q-2 -6 -6 -11 M-40 -254 q0 -7 -3 -12 M20 -257 q2 -7 1 -12 M80 -250 q4 -6 5 -11 M140 -230 q6 -5 9 -9 M204 -196 q7 -3 12 -6 M258 -136 q8 -2 12 -3 M286 -40 q6 2 10 6', T.aro, 3, .5);
+      if (nome === 'cabeca') traco(ctx, 'M-142 -58 q8 2 12 6 M-138 -36 q6 4 10 10 M-160 -16 q6 4 8 10', T.aro, 2.5, .4);
+      if (nome === 'orelhaF') traco(ctx, 'M-180 -198 q14 -18 30 -24 M-172 -188 q18 -12 34 -14 M-182 -208 q8 -14 20 -26', '#ffffff', 2.4, .35);
     }
     if (nome === 'patas') traco(ctx, 'M-352 -4 q2 -12 0 -22 M-328 0 q2 -14 0 -26 M-304 1 q2 -14 0 -26', T.linha, 3, .8);
     if (nome === 'cabeca') {
@@ -165,6 +236,7 @@ const Gatos = (() => {
 
   function desenhar(ctx, P, pel, S) {
     const T = tons(P, pel);
+    orelha = pel.orelha || 1; porte = pel.porte || [1, 1];
     ctx.lineJoin = 'round';
     // 1. contorno aceso pela janela, um pouco acima de cada parte
     ctx.fillStyle = ctx.strokeStyle = T.aro;
