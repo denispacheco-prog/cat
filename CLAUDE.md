@@ -39,7 +39,7 @@ Pages (https://denispacheco-prog.github.io/cat/).
 `?debug` mostra medidas e quadros por segundo. Parâmetros: `&hora=HH:MM`,
 `&cena=cidade|campo|litoral|montanhas|mar|planeta`,
 `&gato=jon|elizabeth|oliver` (ou laranja, preto, cinza, branco, siames, tricolor, frajola, malhado),
-`&acao=orelha|balancar|curvar|esticar|aconchegar|ajeitar|cabeca|queixo|costas|pata`,
+`&acao=orelha|balancar|curvar|olhar|esticar|aconchegar|ajeitar|cabeca|queixo|costas|pata`,
 `&pose=nome:0.5` (congela o gato no meio de uma ação, para prints),
 `&carinhos` (abre a barra), `&bateria=NN`, `&rapido=N` (acelera a paisagem).
 

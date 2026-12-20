@@ -31,16 +31,18 @@ const Gatos = (() => {
     // Os gatos da casa, desenhados a partir das fotos: Jon Snow (tigrado com branco),
     // Elizabeth (preta) e Oliver (branco e preto, bem gordinho).
     { id: 'jon', nome: 'Jon Snow', casa: true, pelo: '#9a8c76', marca: '#2c2723', branco: '#efebe4', tipo: 'tigrado', orelha: 1.14,
-      almofada: '#7a3a2e', dentro: '#e6b2a6', nariz: '#d98e78' },
+      almofada: '#7a3a2e', dentro: '#e6b2a6', nariz: '#d98e78', olhos: '#b2b848' },
     { id: 'elizabeth', nome: 'Elizabeth', casa: true, pelo: '#221d1e', tipo: 'lisa', orelha: 1.2, brilhoPelo: '#6a4a3a',
-      almofada: '#6a2a5e', dentro: '#4e3028', nariz: '#454042' },
+      almofada: '#6a2a5e', dentro: '#4e3028', nariz: '#454042', olhos: '#e0b62c' },
     { id: 'oliver', nome: 'Oliver', casa: true, porte: [1.07, 1.13], pelo: '#f1ede7', marca: '#211c1e', tipo: 'bicolor', orelha: 1.1, fofo: true,
-      almofada: '#6a6278', dentro: '#e8b0b4', nariz: '#ec9aa6' },
+      almofada: '#6a6278', dentro: '#e8b0b4', nariz: '#ec9aa6', olhos: '#b4d640' },
   ];
 
   // ---------- Movimento ----------
   const liso = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const morro = (p, a = .2, b = .75) => p < a ? liso(p / a) : p > b ? liso((1 - p) / (1 - b)) : 1;
+  // a piscada lenta de gato contente, no fim do carinho
+  const piscadaLenta = p => .3 * Math.sin(Math.PI * liso((p - .5) / .3)) ** 2;
   const ACOES = {
     orelha: { dur: 1.2, f: (p, S) => { const o = Math.sin(p * Math.PI * 4) * (1 - p); S.orelhaF -= .24 * o; S.orelhaT -= .1 * o; } },
     balancar: { dur: 4.5, f: (p, S) => { S.raboRot += .28 * Math.sin(p * Math.PI * 5) * Math.sin(p * Math.PI); } },
@@ -48,13 +50,20 @@ const Gatos = (() => {
     esticar: { dur: 6, f: (p, S) => { const h = morro(p, .25, .7); S.pataDX -= 46 * h; S.pataSX += .16 * h; S.cabDX -= 10 * h; S.cabRot -= .03 * h; S.sx += .01 * h; } },
     aconchegar: { dur: 6, f: (p, S) => { const h = morro(p); S.cabRot -= .05 * h; S.cabDY += 7 * h; S.cabDX += 4 * h; } },
     ajeitar: { dur: 3.5, f: (p, S) => { const h = Math.sin(p * Math.PI); S.corpoRot += .012 * Math.sin(p * Math.PI * 2); S.sy += .03 * h; S.cabDY -= 6 * h; } },
+    // abre os olhos devagar, pisca uma ou duas vezes e volta a dormir
+    olhar: { dur: 8, f: (p, S) => {
+      const aberto = liso((p - .06) / .18) * liso((.94 - p) / .14) * .78;
+      const pisca = c => Math.max(0, 1 - Math.abs(p - c) / .035);
+      S.olho = aberto * (1 - Math.max(pisca(.44), pisca(.64)));
+      S.orelhaF += .08 * aberto; S.orelhaT += .05 * aberto; S.cabDY -= 4 * aberto;
+    } },
     // carinho
-    cabeca: { dur: 4.5, carinho: true, f: (p, S) => { const h = morro(p, .15, .75); S.orelhaF += .45 * h; S.orelhaT += .35 * h; S.cabDY += 5 * h; S.ronrom = h; } },
-    queixo: { dur: 5, carinho: true, f: (p, S) => { const h = morro(p, .2, .75); S.cabRot += .16 * h; S.cabDX -= 12 * h; S.cabDY -= 14 * h; S.ronrom = h; } },
+    cabeca: { dur: 4.5, carinho: true, f: (p, S) => { const h = morro(p, .15, .75); S.orelhaF += .45 * h; S.orelhaT += .35 * h; S.cabDY += 5 * h; S.ronrom = h; S.olho = piscadaLenta(p); } },
+    queixo: { dur: 5, carinho: true, f: (p, S) => { const h = morro(p, .2, .75); S.cabRot += .16 * h; S.cabDX -= 12 * h; S.cabDY -= 14 * h; S.ronrom = h; S.olho = piscadaLenta(p); } },
     costas: { dur: 5, carinho: true, f: (p, S) => { const h = morro(p, .2, .75); S.raboRot += .45 * h; S.raboBase += .012 * h; S.sy += .035 * h; S.ronrom = h; } },
     pata: { dur: 4, carinho: true, f: (p, S) => { const h = morro(p, .2, .7); S.pataSX -= .1 * h; S.pataSY -= .12 * h; S.pataDY -= 4 * h; S.ronrom = h; } },
   };
-  const SONO = [['orelha', 3], ['balancar', 3], ['curvar', 2], ['esticar', 1.5], ['aconchegar', 1.5], ['ajeitar', 1]];
+  const SONO = [['orelha', 3], ['balancar', 3], ['curvar', 2], ['olhar', 2], ['esticar', 1.5], ['aconchegar', 1.5], ['ajeitar', 1]];
   function sortear() {
     let r = Math.random() * SONO.reduce((s, x) => s + x[1], 0);
     for (const [n, p] of SONO) if ((r -= p) < 0) return n;
@@ -64,7 +73,7 @@ const Gatos = (() => {
   function estado(t, acao) {
     const b = (1 - Math.cos(t * 2 * Math.PI / 4.8)) / 2;     // respiração
     const S = { sx: 1 + .006 * b, sy: 1 + .028 * b, corpoRot: 0, cabRot: 0, cabDX: 0, cabDY: -5 * b, orelhaT: 0, orelhaF: 0,
-      raboBase: .005 * Math.sin(t * .4), raboRot: .04 * Math.sin(t * .5), pataDX: 0, pataDY: 0, pataSX: 1, pataSY: 1, ronrom: 0, tremor: 0 };
+      raboBase: .005 * Math.sin(t * .4), raboRot: .04 * Math.sin(t * .5), pataDX: 0, pataDY: 0, pataSX: 1, pataSY: 1, ronrom: 0, tremor: 0, olho: 0 };
     if (acao) {
       const a = ACOES[acao.nome], p = (t - acao.t0) / a.dur;
       if (p >= 0 && p < 1) a.f(p, S);
@@ -74,7 +83,7 @@ const Gatos = (() => {
   }
 
   // ---------- Desenho ----------
-  let orelha = 1, porte = [1, 1];                           // orelhas maiores e corpo mais cheio em alguns gatos
+  let orelha = 1, porte = [1, 1], olho = 0;                           // orelhas maiores e corpo mais cheio em alguns gatos
   function parte(ctx, S, nome, fn) {
     ctx.save();
     ctx.translate(0, S.tremor);
@@ -105,6 +114,7 @@ const Gatos = (() => {
       branco: pel.branco && tom(pel.branco), brancoAlto: pel.branco && css(mix(mix(pel.branco, [0, 0, 0], f), luz, .16)),
       brilhoPelo: pel.brilhoPelo && css(mix(mix(pel.brilhoPelo, [0, 0, 0], f * .7), luz, .3)),
       dentro: tom(pel.dentro, -.05), nariz: tom(pel.nariz),
+      olhos: css(mix(mix(pel.olhos || '#c8a040', [0, 0, 0], f * .55), luz, .1)), pupila: css(mix([12, 10, 10], luz, .04)), pupilaR: 2.4 + 6 * P.noite,
     };
   }
 
@@ -224,8 +234,20 @@ const Gatos = (() => {
     if (nome === 'patas') traco(ctx, 'M-352 -4 q2 -12 0 -22 M-328 0 q2 -14 0 -26 M-304 1 q2 -14 0 -26', T.linha, 3, .8);
     if (nome === 'cabeca') {
       traco(ctx, 'M-124 -110 C-126 -60 -150 -24 -196 -13 C-214 -9 -230 -9 -244 -10', T.linha, 4, .5);
-      traco(ctx, 'M-302 -112 Q-279 -96 -256 -110', T.linha, 5);
-      traco(ctx, 'M-262 -106 l6 8 M-272 -102 l3 9 M-283 -102 l-1 9', T.linha, 2.5, .8);
+      if (olho < .05) {
+        traco(ctx, 'M-302 -112 Q-279 -96 -256 -110', T.linha, 5);
+        traco(ctx, 'M-262 -106 l6 8 M-272 -102 l3 9 M-283 -102 l-1 9', T.linha, 2.5, .8);
+      } else {
+        // olho de perfil, entreaberto: a pálpebra de cima desce conforme o sono
+        const a = 24 * olho, fenda = new Path2D(`M-304 -109 Q-281 ${-109 - a} -256 -112 Q-279 -97 -304 -109 Z`);
+        ctx.save(); ctx.clip(fenda);
+        elipse(ctx, -283, -107, 13, 13, 0, T.olhos);
+        elipse(ctx, -287, -107, T.pupilaR, 11, 0, T.pupila);          // de noite a pupila abre
+        elipse(ctx, -279, -112, 2.6, 2.6, 0, 'rgba(255,255,255,.85)');
+        ctx.restore();
+        traco(ctx, `M-306 -109 Q-281 ${-109 - a} -255 -112`, T.linha, 4.5);
+        traco(ctx, 'M-304 -109 Q-279 -97 -256 -112', T.linha, 2, .7);
+      }
       ctx.fillStyle = T.nariz; ctx.fill(new Path2D('M-343 -90 L-331 -88 L-338 -79 Z'));
       traco(ctx, 'M-338 -79 q2 8 -7 11', T.linha, 2.5, .8);
       traco(ctx, 'M-326 -76 Q-386 -100 -450 -96 M-326 -69 Q-392 -80 -456 -66 M-324 -62 Q-382 -56 -440 -36', T.aro, 2.4, .75);
@@ -236,7 +258,7 @@ const Gatos = (() => {
 
   function desenhar(ctx, P, pel, S) {
     const T = tons(P, pel);
-    orelha = pel.orelha || 1; porte = pel.porte || [1, 1];
+    orelha = pel.orelha || 1; porte = pel.porte || [1, 1]; olho = S.olho;
     ctx.lineJoin = 'round';
     // 1. contorno aceso pela janela, um pouco acima de cada parte
     ctx.fillStyle = ctx.strokeStyle = T.aro;
