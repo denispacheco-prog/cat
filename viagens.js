@@ -674,4 +674,5 @@
   };
 
   Cenas.TODAS.push(ipes, rio, aurora, lavanda, vilarejo, nuvens, lua, chuva);
+  Object.assign(Cenas.aux, { copa, petalas, reflexo, aves });   // usados também no passeios.js
 })();

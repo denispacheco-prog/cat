@@ -10,6 +10,10 @@ Pages (https://denispacheco-prog.github.io/cat/).
 - `cenas.js`: as paisagens, em camadas que se repetem num período fixo.
 - `viagens.js`: as paisagens de viagem (ipês, rio, aurora, lavandas, vilarejo, nuvens,
   lua, chuva), com as mesmas ferramentas do `cenas.js`. Os gatos "visitam" os lugares.
+- `passeios.js`: mais oito lugares (Lençóis, Pantanal, araucárias, cerejeiras, balões,
+  ladeiras de Minas, gelo, outono). A camada da frente só desenha o que está na
+  janela (`perto`, `chao`); bicho no chão precisa de altura (`monte`) para aparecer
+  por cima dos gatos.
 - `app.js`: medidas, hora, troca de paisagem, quadro a quadro, relógio, bateria, gestos.
 
 ## Regras
